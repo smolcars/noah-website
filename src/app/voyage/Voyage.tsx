@@ -8,14 +8,18 @@ import {
   PORTS,
   SIGNET_DOWNLOAD_LINKS,
 } from "../constants";
-import { setSail } from "./sail";
+import { setSail, type View } from "./sail";
 
 export function Voyage({ isSignet }: { isSignet: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const lead = useRef<HTMLDivElement>(null);
   const ship = useRef<ReturnType<typeof setSail>>(null);
-  const [view, setView] = useState({ port: 0, hush: false, night: false });
-  const [sailing, setSailing] = useState(true);
+  const [view, setView] = useState<View>({
+    port: 0,
+    hush: false,
+    night: false,
+    sailing: true,
+  });
   const links = isSignet ? SIGNET_DOWNLOAD_LINKS : DOWNLOAD_LINKS;
 
   useEffect(() => {
@@ -23,14 +27,14 @@ export function Voyage({ isSignet }: { isSignet: boolean }) {
     const voyage = setSail(canvas.current, lead.current, setView);
     if (!voyage) return;
     ship.current = voyage;
-    setSailing(voyage.running);
     return voyage.stop;
   }, []);
 
   return (
     <main className={view.night ? "night" : undefined}>
-      <canvas ref={canvas} />
-      <nav>
+      {/* biome-ignore lint/a11y/noAriaHiddenOnFocusable: a canvas without a tabindex cannot take focus */}
+      <canvas ref={canvas} aria-hidden="true" />
+      <nav className={isSignet ? "signet-nav" : undefined}>
         <div className="brand">
           <span className="mark">
             <Image src="/ship.svg" alt="" width={58} height={58} priority />
@@ -62,7 +66,7 @@ export function Voyage({ isSignet }: { isSignet: boolean }) {
       </nav>
 
       <div className="lead" ref={lead}>
-        <div className="words" aria-live={sailing ? "off" : "polite"}>
+        <div className="words" aria-live={view.sailing ? "off" : "polite"}>
           {PORTS.map(({ city, title, text }, i) => {
             const Title = i === 0 ? "h1" : "h2";
             return (
@@ -113,16 +117,15 @@ export function Voyage({ isSignet }: { isSignet: boolean }) {
       <fieldset className="log" aria-label="Voyage">
         <button
           type="button"
-          aria-label={sailing ? "Pause the voyage" : "Sail on"}
-          onClick={() => {
-            ship.current?.sail(!sailing);
-            setSailing(!sailing);
-          }}
+          aria-label={view.sailing ? "Pause the voyage" : "Sail on"}
+          onClick={() => ship.current?.sail(!view.sailing)}
         >
           <svg viewBox="0 0 14 14" aria-hidden="true">
             <path
               d={
-                sailing ? "M2 1h3.5v12H2zM8.5 1H12v12H8.5z" : "M3 1l10 6-10 6z"
+                view.sailing
+                  ? "M2 1h3.5v12H2zM8.5 1H12v12H8.5z"
+                  : "M3 1l10 6-10 6z"
               }
             />
           </svg>

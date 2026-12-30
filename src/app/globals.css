@@ -343,6 +343,12 @@ h2 {
     font-size: 12.5px;
   }
 }
+/* The Signet label needs the room the bubble names take. */
+@media (max-width: 379px) {
+  .signet-nav .chip span {
+    display: none;
+  }
+}
 @media (max-width: 299px) {
   .chip span {
     display: none;
@@ -393,6 +399,8 @@ h2 {
   }
   .log {
     bottom: 0;
+    left: auto;
+    right: calc(var(--side) - 11px);
   }
 }
 

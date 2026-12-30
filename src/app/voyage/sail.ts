@@ -39,7 +39,12 @@ type Swell = [
   flow: number,
   roll: number,
 ];
-export type View = { port: number; hush: boolean; night: boolean };
+export type View = {
+  port: number;
+  hush: boolean;
+  night: boolean;
+  sailing: boolean;
+};
 
 const { sin, cos } = Math;
 const order: City[] = ["en", "es", "ja", "ko", "sv"],
@@ -140,7 +145,8 @@ export function setSail(
     shown = 0,
     hushed = false,
     stopped = false,
-    wasNight = false;
+    wasNight = false,
+    wasSailing = true;
   let jump: {
     from: number;
     by: number;
@@ -205,7 +211,7 @@ export function setSail(
     middle = (tall ? 0.5 : 0.7) * V - 300;
     gap = Math.max(370, V * 0.8);
     // The city in view first, the others one at a time so the ship never stutters for long.
-    shoreline.width = canvas.width / 2;
+    shoreline.width = Math.ceil(canvas.width / 2);
     shoreline.height = Math.ceil((37 * K) / 2);
     const mine = ++build,
       first = mod(Math.round(phase), n);
@@ -612,11 +618,18 @@ export function setSail(
   function say(cam: number) {
     const port = mod(Math.round(cam), n),
       hush = moving() && Math.abs(cam - Math.round(cam)) > 0.42;
-    if (port === shown && hush === hushed && dark === wasNight) return;
+    if (
+      port === shown &&
+      hush === hushed &&
+      dark === wasNight &&
+      running === wasSailing
+    )
+      return;
     shown = port;
     hushed = hush;
     wasNight = dark;
-    onChange({ port, hush, night: dark });
+    wasSailing = running;
+    onChange({ port, hush, night: dark, sailing: running });
   }
   function frame(ms: number) {
     const dt = Math.min(0.05, (ms - last) / 1000 || 0);
@@ -644,6 +657,13 @@ export function setSail(
     wait = window.setTimeout(size, 80);
   };
   addEventListener("resize", onResize);
+  const sail = (on: boolean) => {
+    running = on;
+    if (!on) jump = null;
+    wake();
+  };
+  const onReduce = () => sail(!reduce.matches);
+  reduce.addEventListener("change", onReduce);
   size();
   // On a phone the art fills what the words leave, so measure again once the font is in.
   document.fonts.ready.then(() => {
@@ -651,12 +671,7 @@ export function setSail(
   });
 
   return {
-    running,
-    sail(on: boolean) {
-      running = on;
-      if (!on) jump = null;
-      wake();
-    },
+    sail,
     goTo(port: number) {
       if (port === shown && !jump) return;
       wake();
@@ -679,6 +694,7 @@ export function setSail(
       build++;
       clearTimeout(wait);
       removeEventListener("resize", onResize);
+      reduce.removeEventListener("change", onReduce);
     },
   };
 }
