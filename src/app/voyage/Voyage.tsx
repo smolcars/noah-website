@@ -21,6 +21,7 @@ export function Voyage({ isSignet }: { isSignet: boolean }) {
   useEffect(() => {
     if (!canvas.current || !lead.current) return;
     const voyage = setSail(canvas.current, lead.current, setView);
+    if (!voyage) return;
     ship.current = voyage;
     setSailing(voyage.running);
     return voyage.stop;
@@ -61,7 +62,7 @@ export function Voyage({ isSignet }: { isSignet: boolean }) {
       </nav>
 
       <div className="lead" ref={lead}>
-        <div className="words">
+        <div className="words" aria-live={sailing ? "off" : "polite"}>
           {PORTS.map(({ city, title, text }, i) => {
             const Title = i === 0 ? "h1" : "h2";
             return (

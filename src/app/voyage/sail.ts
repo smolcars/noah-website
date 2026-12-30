@@ -119,7 +119,9 @@ export function setSail(
   onChange: (view: View) => void,
 ) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-  const ink = context(canvas, { alpha: false });
+  const brush = canvas.getContext("2d", { alpha: false });
+  if (!brush) return null; // the words and links still work without the art
+  const ink: CanvasRenderingContext2D = brush;
   const shoreline = document.createElement("canvas"),
     mirror = context(shoreline, { alpha: false });
   let K = 1,
@@ -137,6 +139,7 @@ export function setSail(
     wait = 0,
     shown = 0,
     hushed = false,
+    stopped = false,
     wasNight = false;
   let jump: {
     from: number;
@@ -145,7 +148,8 @@ export function setSail(
     t: number;
     time: number;
   } | null = null;
-  let running = !reduce.matches;
+  let running = !reduce.matches,
+    screen: MediaQueryList | null = null;
   const art: Partial<Record<City, { far: Layer; near: Layer }>> = {};
 
   // Layers are drawn once per city at the screen's own pixel density, then only moved.
@@ -178,8 +182,14 @@ export function setSail(
     const w = canvas.clientWidth,
       h = canvas.clientHeight,
       dpr = devicePixelRatio || 1;
+    if (!w || !h) return;
+    density = devicePixelRatio;
+    // While paused no frame runs, so listen for a move to a screen with another density.
+    screen?.removeEventListener("change", size);
+    screen = matchMedia(`(resolution: ${dpr}dppx)`);
+    screen.addEventListener("change", size);
     tall = matchMedia(
-      "(max-width:760px) and (min-height:521px),(max-aspect-ratio:1)",
+      "(max-width:760px) and (min-height:560px),(aspect-ratio <= 1)",
     ).matches;
     const k = tall
       ? Math.min(
@@ -187,7 +197,6 @@ export function setSail(
           Math.max(200, h - lead.offsetTop - lead.offsetHeight) / 226,
         )
       : (h * 0.95) / 252;
-    density = devicePixelRatio;
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     K = k * dpr;
@@ -203,11 +212,15 @@ export function setSail(
     const next = (i: number) => {
       if (mine !== build) return;
       const key = order[(first + i) % n];
+      const old = art[key];
       art[key] = paintCity(key);
+      if (old) old.far.c.width = old.near.c.width = 0; // Safari is slow to free canvases
+      wake();
       if (i < n - 1) setTimeout(next, 60, i + 1);
     };
     if (art.en) setTimeout(next, 160, 0);
     else next(0);
+    wake();
   }
   const put = (l: Layer, x: number) => {
     if (x + l.x0 < V && x + l.x0 + l.w > 0)
@@ -257,7 +270,7 @@ export function setSail(
     }
     // The sun glides from one city's sky to the next and wanes into a moon on the way to Stockholm.
     const a = suns[here],
-      b = suns[there];
+      b = suns[there] ?? a;
     if (a && b) {
       const [x, y, r] = [0, 1, 2].map((j) => {
           const from = Number(a[j]);
@@ -306,7 +319,7 @@ export function setSail(
       near.push([key, middle + d * gap, a]);
     }
     for (const [key, x, a] of near) {
-      if (x > V || x < -560) continue;
+      if (x > V + gap || x < -560) continue; // the viaduct reaches back a whole gap
       put(a.near, x);
       g.save();
       g.translate(x, 0);
@@ -595,9 +608,10 @@ export function setSail(
     g.globalAlpha = 1;
     swell(4);
   }
+  const moving = () => running || jump !== null;
   function say(cam: number) {
     const port = mod(Math.round(cam), n),
-      hush = Math.abs(cam - Math.round(cam)) > 0.42;
+      hush = moving() && Math.abs(cam - Math.round(cam)) > 0.42;
     if (port === shown && hush === hushed && dark === wasNight) return;
     shown = port;
     hushed = hush;
@@ -607,7 +621,7 @@ export function setSail(
   function frame(ms: number) {
     const dt = Math.min(0.05, (ms - last) / 1000 || 0);
     last = ms;
-    if (devicePixelRatio !== density) size(); // moved to another screen
+    if (devicePixelRatio !== density) size();
     if (jump) {
       jump.t = Math.min(1, jump.t + dt / jump.time);
       phase = jump.from + jump.by * smooth(jump.t) + jump.cruise * jump.t;
@@ -619,7 +633,11 @@ export function setSail(
     }
     paint(phase, clock);
     say(phase);
-    request = requestAnimationFrame(frame);
+    request = moving() ? requestAnimationFrame(frame) : 0;
+  }
+  // Draw at least one more frame, and keep going while the ship moves.
+  function wake() {
+    if (!request) request = requestAnimationFrame(frame);
   }
   const onResize = () => {
     clearTimeout(wait);
@@ -627,18 +645,21 @@ export function setSail(
   };
   addEventListener("resize", onResize);
   size();
-  request = requestAnimationFrame(frame);
   // On a phone the art fills what the words leave, so measure again once the font is in.
   document.fonts.ready.then(() => {
-    if (tall && request) size();
+    if (tall && !stopped) size();
   });
 
   return {
     running,
     sail(on: boolean) {
       running = on;
+      if (!on) jump = null;
+      wake();
     },
     goTo(port: number) {
+      if (port === shown && !jump) return;
+      wake();
       const from = phase,
         next = Math.ceil(from - 0.02),
         to = next + mod(port - next, n);
@@ -652,8 +673,9 @@ export function setSail(
       jump = { from, by: to - from - cruise, cruise, t: 0, time };
     },
     stop() {
+      stopped = true;
       cancelAnimationFrame(request);
-      request = 0;
+      screen?.removeEventListener("change", size);
       build++;
       clearTimeout(wait);
       removeEventListener("resize", onResize);

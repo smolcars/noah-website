@@ -136,7 +136,7 @@ nav {
   z-index: 2;
   left: var(--side);
   top: clamp(96px, 17svh, 240px);
-  width: 40vw;
+  width: max(40vw, 440px);
   transition: color 0.4s;
 }
 .words {
@@ -145,13 +145,16 @@ nav {
 .words > div {
   grid-area: 1 / 1;
   opacity: 0;
+  visibility: hidden;
   transform: translateY(10px);
   transition:
     opacity 0.35s,
+    visibility 0.35s,
     transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 .words > .on {
   opacity: 1;
+  visibility: visible;
   transform: none;
 }
 h1,
@@ -247,7 +250,10 @@ h2 {
   height: 14px;
   fill: currentColor;
 }
-@media (max-width: 760px), (max-aspect-ratio: 1) {
+@media (max-width: 760px), (aspect-ratio <= 1) {
+  main {
+    min-height: 480px;
+  }
   nav {
     padding-block: 10px;
     gap: 6px;
@@ -343,7 +349,7 @@ h2 {
   }
 }
 /* A phone held sideways: everything still fits without scrolling. */
-@media (max-height: 520px) and (min-aspect-ratio: 1) {
+@media (max-height: 559px) and (aspect-ratio > 1) {
   main {
     min-height: 300px;
   }
@@ -391,7 +397,9 @@ h2 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
-    transition: none;
+  *,
+  *::before {
+    /* biome-ignore lint/complexity/noImportantStyles: must beat every transition above */
+    transition: none !important;
   }
 }
