@@ -3,6 +3,7 @@ export const DOWNLOAD_LINKS = {
   playstore:
     "https://play.google.com/store/apps/details?id=com.noahwallet.mainnet",
   apk: "https://github.com/smolcars/noah/releases/latest/download/noah-mainnet.apk",
+  zapstore: "https://zapstore.dev/apps/com.noahwallet.mainnet",
 } as const;
 
 export const SIGNET_DOWNLOAD_LINKS = {

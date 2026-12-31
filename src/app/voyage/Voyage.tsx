@@ -101,6 +101,11 @@ export function Voyage({ isSignet }: { isSignet: boolean }) {
           {isSignet
             ? "For Signet. Uses test bitcoin with no monetary value."
             : "In beta. Only keep what you’re comfortable losing."}{" "}
+          {"zapstore" in links && (
+            <>
+              <a href={links.zapstore}>Zapstore</a>{" "}
+            </>
+          )}
           <a href={links.apk}>Android APK</a>{" "}
           <a href={EXTERNAL_LINKS.privacy}>Privacy</a>
         </p>
